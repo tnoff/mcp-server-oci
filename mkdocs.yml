@@ -1,0 +1,12 @@
+site_name: 'mcp-server-oci (fork)'
+site_description: 'Temporary fork of jopsis/mcp-server-oci carrying the Object Storage object read tools'
+
+# The repo root is upstream's tree (its README and several design notes), so the site has its own directory. Its
+# only page is a symlink to FORK.md.
+docs_dir: techdocs
+
+nav:
+  - Home: index.md
+
+plugins:
+  - techdocs-core

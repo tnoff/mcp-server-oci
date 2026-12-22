@@ -1,0 +1,39 @@
+# Backstage catalog descriptor. Discovered automatically -- the portal's GitHub provider reads catalog-info.yaml from
+# the default branch of every repo the tnoff-backstage App can see, so adding this file is the whole of onboarding.
+#
+# github.com/project-slug is DERIVED by the portal's AnnotateScmSlugEntityProcessor from the location this file was
+# fetched from.
+#
+# Fork-only file: upstream (jopsis/mcp-server-oci) has no such file, so adding it cannot conflict when upstream is
+# taken.
+#
+# lifecycle is `experimental` while this is a temporary fork. Delete the entity with the fork (FORK.md, "Retiring the
+# fork"); the upstream watch in scheduled.yml says when.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: mcp-server-oci
+  annotations:
+    backstage.io/techdocs-ref: dir:.
+  description: >-
+    Temporary fork of jopsis/mcp-server-oci (the OCI MCP server) plus upstream PR #21: list_objects and get_object
+    tools so an agent can read objects in a bucket. Built into the oci-mcp:local image by tnoff/mcp-local from a
+    pinned commit of this repo, until upstream merges the tools.
+  tags:
+    - python
+    - mcp
+    - fork
+  links:
+    - url: https://github.com/jopsis/mcp-server-oci
+      title: Upstream server
+    - url: https://github.com/jopsis/mcp-server-oci/pull/21
+      title: Upstream PR (the patch)
+spec:
+  type: library
+  owner: group:default/admin
+  lifecycle: experimental
+  dependsOn:
+    # ci.yml (trufflehog, check-workflow-contracts), cd.yml (mirror-dispatch, techdocs-publish-oidc), scheduled.yml
+    # (renovate) and notify-failure.yml (discord-notify, ci-failure-record) call tnoff/github-workflows composite
+    # actions and reusable workflows at a pinned SHA -- a real CI-time dependency, not just a repo reference.
+    - component:default/github-workflows
