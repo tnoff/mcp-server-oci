@@ -1,5 +1,11 @@
 # About this fork
 
+> **Status: dormant (2026-12-22).** Upstream merged PR #21 as `cc9b758`, byte-identical to this fork's feature commit,
+> and `tnoff/mcp-local` builds from `jopsis/mcp-server-oci` again. The repository is kept in case a patch is needed
+> again, but it no longer follows upstream: `main` stays at `.fork-base` plus our commits, the upstream watch is
+> removed, and nothing consumes it. The sections below describe how it worked while it was live. To use it again,
+> rebase as in "Taking upstream" and point `MCP_SERVER_OCI_REF` in `mcp-local` back here.
+
 `tnoff/mcp-server-oci` is a temporary fork of
 [`jopsis/mcp-server-oci`](https://github.com/jopsis/mcp-server-oci), the OCI MCP server. It is **not** a
 general-purpose distribution; use upstream unless you are the fleet it was made for.
@@ -50,14 +56,10 @@ in `mcp-local` bumps that pin, so a merged change here arrives as a PR there.
 - **CD** (`cd.yml`, push to `main` and tags): asks fleet-mirror to push to the GitLab copy and publishes these pages to
   Backstage TechDocs when `techdocs/`, `mkdocs.yml`, `catalog-info.yaml` or `FORK.md` changed. It builds and releases
   nothing.
-- **Scheduled** (`scheduled.yml`, weekly, or by hand): two jobs, and a manual run does Renovate only unless you opt in
-  to the other (`gh workflow run scheduled.yml -R tnoff/mcp-server-oci -f upstream_watch=true`).
-  - *Renovate*, limited by `renovate.json` to the workflow pins. Python dependencies are deliberately not managed, so
-    the code stays "upstream plus our patch". Nothing automerges. Needs the `CI_APP_*` secrets and the tnoff-ci App on
-    this repo.
-  - *Upstream watch*: fails, and so pings Discord via `notify-failure.yml`, in two cases: upstream merged #21 (retire
-    the fork), or upstream's `main` has commits past `.fork-base` (we are out of date; rebase). The summary lists the
-    files both sides changed, which is where conflicts will be.
+- **Scheduled** (`scheduled.yml`, weekly, or by hand): Renovate, limited by `renovate.json` to the workflow pins.
+  Python dependencies are deliberately not managed. Nothing automerges. Needs the `CI_APP_*` secrets and the tnoff-ci
+  App on this repo. The upstream watch that used to run here (it failed when #21 merged or when upstream moved past
+  `.fork-base`) was removed when the fork went dormant.
 - **Notify on failure**: fleet-wide Discord alert for non-PR failures, plus the agent-readable record in the
   `ci_failures` bucket.
 
@@ -76,13 +78,13 @@ python -m pytest tests
 ```
 
 Expect conflicts in `mcp_server_oci/mcp_server.py`, `mcp_server_oci/tools/storage.py` and `README.md` where upstream
-added tools of its own, and anywhere the upstream watch listed. Open a PR into `main`, merge it with **rebase or
+added tools of its own, and anywhere else both sides changed. Open a PR into `main`, merge it with **rebase or
 squash** (it is our commits only, so there is no upstream history to keep), then bump `MCP_SERVER_OCI_REF` in
 `tnoff/mcp-local`.
 
 ## Retiring the fork
 
-When the upstream watch says #21 merged (or upstream gained equivalent tools by another route):
+This was done when #21 merged. The steps, for reference (the fork itself was kept, not deleted):
 
 1. Point `tnoff/mcp-local`'s `MCP_SERVER_OCI_REF` back at upstream's `main`, check `list_objects` and `get_object` still
    take the same arguments, and keep `OCI_MCP_OBJECT_BUCKETS` if upstream implemented it (if not, the allowlist is
