@@ -1,7 +1,7 @@
 name: Scheduled
 
-# Weekly Renovate for the workflow pins and the upstream watch. The cron runs both; a manual run does Renovate only by
-# default, since that is nearly always the reason to run it by hand, and the upstream watch is an opt-in. Renovate needs
+# Weekly Renovate for the workflow pins. The fork is dormant (FORK.md) and no longer follows upstream, so there is no
+# upstream watch. Renovate needs
 # the CI_APP_CLIENT_ID and CI_APP_PRIVATE_KEY Actions secrets (set for this repo by tnoff/terraform's infra stack) and
 # the tnoff-ci App installed on this repo; until then this job fails and notify-failure.yml says so. renovate.json
 # limits it to workflow pins.
@@ -15,10 +15,6 @@ on:
         description: 'Run Renovate'
         type: boolean
         default: true
-      upstream_watch:
-        description: 'Check upstream for the merged PR and for newer commits'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -31,75 +27,3 @@ jobs:
     secrets:
       app_client_id: ${{ secrets.CI_APP_CLIENT_ID }}
       app_private_key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-
-  # Two questions. Either answer failing the job pages Discord through notify-failure.yml, which is how a scheduled
-  # check reaches a human.
-  #
-  #   1. Did upstream merge the PR this fork exists for (jopsis/mcp-server-oci#21)? Then retire the fork (FORK.md,
-  #      "Retiring the fork").
-  #   2. Does upstream's main have commits our base (.fork-base) does not? Upstream cuts no releases, so `main` is the
-  #      thing to follow. Then we are out of date: rebase (FORK.md, "Taking upstream"). The summary lists the files
-  #      both sides changed, which is where the conflicts will be.
-  #
-  # Question 1 wins when both are true: there is nothing to rebase if the fork is about to be retired.
-  upstream-watch:
-    name: Check upstream
-    if: github.event_name == 'schedule' || inputs.upstream_watch
-    runs-on: ubuntu-26.04
-    env:
-      GH_TOKEN: ${{ github.token }}
-      UPSTREAM: jopsis/mcp-server-oci
-      UPSTREAM_PR: '21'
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Compare with upstream main
-        run: |
-          set -euo pipefail
-          base=$(tr -d '[:space:]' < .fork-base)
-          head=$(gh api "repos/${UPSTREAM}/commits/main" --jq .sha)
-          pr_state=$(gh pr view "${UPSTREAM_PR}" --repo "${UPSTREAM}" --json state --jq .state)
-          {
-            echo "### Upstream watch"
-            echo "- fork based on: \`${base}\`"
-            echo "- upstream main: \`${head}\`"
-            echo "- upstream PR #${UPSTREAM_PR}: \`${pr_state}\`"
-          } >> "${GITHUB_STEP_SUMMARY}"
-
-          # 1. Did the patch land upstream?
-          if [ "${pr_state}" = "MERGED" ]; then
-            echo "- **upstream merged #${UPSTREAM_PR}: retire this fork**" >> "${GITHUB_STEP_SUMMARY}"
-            echo "::error::Upstream merged #${UPSTREAM_PR}. Retire this fork: see FORK.md ('Retiring the fork')."
-            exit 1
-          fi
-
-          # 2. Are we behind?
-          if [ "${base}" = "${head}" ]; then
-            echo "- up to date with upstream main" >> "${GITHUB_STEP_SUMMARY}"
-            exit 0
-          fi
-
-          commits=$(gh api "repos/${UPSTREAM}/compare/${base}...${head}" --jq .ahead_by)
-          if [ "${commits}" = "0" ]; then
-            echo "- upstream main has nothing past our base" >> "${GITHUB_STEP_SUMMARY}"
-            exit 0
-          fi
-          # Files each side changed relative to the shared base. Our side is compared across forks (owner:branch), so
-          # no clone of upstream is needed.
-          upstream_files=$(gh api --paginate "repos/${UPSTREAM}/compare/${base}...${head}?per_page=100" --jq '.files[].filename' | sort -u)
-          our_files=$(gh api --paginate "repos/${UPSTREAM}/compare/${base}...${GITHUB_REPOSITORY_OWNER}:main?per_page=100" --jq '.files[].filename' | sort -u)
-          overlap=$(comm -12 <(printf '%s\n' "${upstream_files}") <(printf '%s\n' "${our_files}") || true)
-          {
-            echo "- **out of date: ${commits} upstream commits past \`${base}\`**"
-            echo "- files changed on both sides (expect conflicts here):"
-            if [ -n "${overlap}" ]; then
-              printf '%s\n' "${overlap}" | head -40 | sed "s/^/  - \`/; s/\$/\`/"
-              total=$(printf '%s\n' "${overlap}" | wc -l)
-              if [ "${total}" -gt 40 ]; then echo "  - ...and $((total - 40)) more"; fi
-            else
-              echo "  - none"
-            fi
-          } >> "${GITHUB_STEP_SUMMARY}"
-          echo "::error::Fork is based on ${base} but upstream main has ${commits} newer commits. Rebase: see FORK.md ('Taking upstream')."
-          exit 1
