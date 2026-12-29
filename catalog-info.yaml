@@ -29,6 +29,7 @@ metadata:
       title: Upstream PR (the patch)
 spec:
   type: library
+  system: shared-libraries
   owner: group:default/admin
   lifecycle: deprecated
   dependsOn:
